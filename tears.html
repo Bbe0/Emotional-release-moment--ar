@@ -14,16 +14,22 @@
         /* 输入框容器 */
         #input-container {
             position: absolute;
-            top: 8%; /* 稍微往下一点 */
+            /* 调整 top 值，为两个输入框留出空间 */
+            top: 5%; 
             left: 50%;
             transform: translateX(-50%);
             z-index: 10;
             text-align: center;
             width: 60%;
+            /* 添加 flex 布局让两个输入框垂直堆叠 */
+            display: flex;
+            flex-direction: column;
+            gap: 15px; /* 两个输入框之间的间距 */
         }
 
         /* 修改后的输入框样式：无边框、低透明度白字 */
-        input {
+        /* 注意：样式同时作用于两个输入框 */
+        .text-input-style { /* 新增一个类名，用于在 JS 中区分 */
             background: transparent;
             border: none;
             border-bottom: 1px solid rgba(255, 255, 255, 0.1); /* 极淡的底线提示位置，不需要可删 */
@@ -37,12 +43,13 @@
             transition: 0.3s;
         }
 
-        input:focus {
+        /* 统一使用新类名进行焦点和占位符设置 */
+        .text-input-style:focus {
             color: rgba(255, 255, 255, 0.6); /* 输入时稍微亮一点 */
             border-bottom: 1px solid rgba(255, 255, 255, 0.3);
         }
 
-        input::placeholder {
+        .text-input-style::placeholder {
             color: rgba(255, 255, 255, 0.5);
             letter-spacing: 2px;
         }
@@ -65,7 +72,9 @@
 <div id="container">
     <div id="loading">... 初始化视觉系统 ...</div>
     <div id="input-container">
-        <input type="text" id="textInput" placeholder="TYPE HERE" autocomplete="off">
+        <input type="text" id="feelingInput" class="text-input-style" placeholder="How are you feeling now? Say something, let it all out!" autocomplete="off">
+        
+        <input type="text" id="textInput" class="text-input-style" placeholder="TYPE HERE" autocomplete="off">
     </div>
     <video id="input_video"></video>
     <canvas id="output_canvas"></canvas>
@@ -76,7 +85,11 @@
     const videoElement = document.getElementById('input_video');
     const canvasElement = document.getElementById('output_canvas');
     const canvasCtx = canvasElement.getContext('2d');
-    const inputField = document.getElementById('textInput');
+    
+    // **注意：这里需要同时获取两个输入框的引用**
+    const feelingInputField = document.getElementById('feelingInput'); // 新增的输入框
+    const inputField = document.getElementById('textInput'); // 原有的输入框
+    
     const loadingText = document.getElementById('loading');
 
     function resize() {
@@ -86,6 +99,7 @@
     window.addEventListener('resize', resize);
     resize();
 
+    // ... (Matter.js 物理引擎设置代码保持不变) ...
     // --- 2. 物理引擎 Matter.js 设置 ---
     const Engine = Matter.Engine,
           Runner = Matter.Runner,
@@ -121,19 +135,30 @@
     let dropTimer = 0;
     
     // --- 4. 交互逻辑 ---
-    inputField.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && inputField.value.trim() !== "") {
-            const text = inputField.value;
-            inputField.value = "";
-            inputField.blur(); // 输入完失去焦点，隐藏键盘
+    
+    // **新增：处理新输入框的事件**
+    feelingInputField.addEventListener('keydown', handleInput);
+    
+    // **修改：将事件处理逻辑封装成函数，适用于两个输入框**
+    inputField.addEventListener('keydown', handleInput);
+    
+    function handleInput(e) {
+        // 检查是哪个输入框触发的事件
+        const currentInput = e.currentTarget; 
+        
+        if (e.key === 'Enter' && currentInput.value.trim() !== "") {
+            const text = currentInput.value;
+            currentInput.value = "";
+            currentInput.blur(); 
             // 添加到掉落队列
             for(let char of text) {
                 textQueue.push(char);
             }
-            // 重新聚焦以便继续输入(如果需要连续输入可保留，不需要可删)
-            setTimeout(() => inputField.focus(), 100); 
+            // 重新聚焦以便继续输入
+            setTimeout(() => currentInput.focus(), 100); 
         }
-    });
+    }
+
 
     function spawnTear(char, x, y) {
         const size = 18 + Math.random() * 6;
@@ -151,6 +176,7 @@
     }
 
     // --- 5. MediaPipe AI 逻辑 ---
+    // ... (MediaPipe 代码保持不变) ...
     const faceMesh = new FaceMesh({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`});
     faceMesh.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
     faceMesh.onResults(onFaceResults);
@@ -190,6 +216,7 @@
     }
 
     // --- 6. 渲染循环 ---
+    // ... (drawScene 函数保持不变) ...
     function drawScene(videoImage) {
         // 清空画布
         canvasCtx.save();
